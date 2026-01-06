@@ -1,0 +1,74 @@
+#include "main.h"
+#include "tim.h"
+#include "gpio.h"
+
+/* === Paramètres servo === */
+#define SERVO_MIN     1000   // -90°
+#define SERVO_MAX     2000   // +90°
+#define SERVO_CENTER  1500   // 0°
+
+/* === Prototypes === */
+void Servo_SetAngle(int8_t angle);
+void Servo_MoveSmooth(int8_t start, int8_t end, uint16_t delay_ms);
+
+int main(void)
+{
+    HAL_Init();
+    SystemClock_Config();
+    MX_GPIO_Init();
+    MX_TIM1_Init();
+
+    /* === Démarrage PWM sur TIM1 CH1 === */
+    HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_1);
+
+    /* === Active Main Output (obligatoire TIM1) === */
+    __HAL_TIM_MOE_ENABLE(&htim1);
+
+    /* === Position initiale (0°) === */
+    Servo_SetAngle(0);
+
+    while (1)
+    {
+        /* Mouvement fluide -90° à +90° */
+        Servo_MoveSmooth(-90, 90, 10);
+        HAL_Delay(500);
+
+        /* Mouvement fluide +90° à -90° */
+        Servo_MoveSmooth(90, -90, 10);
+        HAL_Delay(500);
+    }
+}
+
+/* ================= Fonctions servo ================= */
+void Servo_SetAngle(int8_t angle)
+{
+    uint32_t pulse;
+
+    if (angle < -90) angle = -90;
+    if (angle >  90) angle =  90;
+
+    /* Mapping -90..+90 → SERVO_MIN..SERVO_MAX */
+    pulse = SERVO_CENTER + (angle * (SERVO_MAX - SERVO_MIN)) / 180;
+
+    __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_1, pulse);
+}
+
+void Servo_MoveSmooth(int8_t start, int8_t end, uint16_t delay_ms)
+{
+    if (start < end)
+    {
+        for (int8_t a = start; a <= end; a++)
+        {
+            Servo_SetAngle(a);
+            HAL_Delay(delay_ms);
+        }
+    }
+    else
+    {
+        for (int8_t a = start; a >= end; a--)
+        {
+            Servo_SetAngle(a);
+            HAL_Delay(delay_ms);
+        }
+    }
+}
